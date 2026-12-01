@@ -1,0 +1,28 @@
+{
+  "projects": [
+    {
+      "name": "Lantern Docs",
+      "owner": "Mira Example",
+      "status": "Active",
+      "recentActivity": "Drafted the contributor quick-start guide for review.",
+      "priority": "High",
+      "summary": "Create a welcoming documentation hub so new contributors can make their first change confidently."
+    },
+    {
+      "name": "Orbit Sandbox",
+      "owner": "Theo Sample",
+      "status": "At risk",
+      "recentActivity": "Identified a setup blocker; documenting a workaround.",
+      "priority": "Medium",
+      "summary": "Build a safe practice space for trying small contributions without affecting production work."
+    },
+    {
+      "name": "Meadow Access",
+      "owner": "Avery Demo",
+      "status": "Complete",
+      "recentActivity": "Completed the accessibility checklist and published handoff notes.",
+      "priority": "Low",
+      "summary": "Improve keyboard navigation and readable labels across the fictional community portal."
+    }
+  ]
+}

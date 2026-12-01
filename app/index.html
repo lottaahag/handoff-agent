@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A contributor overview of project owners, progress, priorities, and recent activity.">
+    <title>Project Pulse</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="dashboard">
+      <header class="dashboard-header">
+        <p class="dashboard-eyebrow">Contributor overview</p>
+        <h1 class="dashboard-title">Project Pulse</h1>
+        <p class="dashboard-description">See what is moving forward, where help is needed, and what contributors have accomplished.</p>
+        <p class="demo-label">Fictional demo data</p>
+      </header>
+
+      <dl class="dashboard-metrics" id="dashboard-metrics" aria-label="Project overview" hidden>
+        <div class="metric">
+          <dt class="metric__label">Total projects</dt>
+          <dd class="metric__value" id="metric-total">0</dd>
+        </div>
+        <div class="metric">
+          <dt class="metric__label">Active</dt>
+          <dd class="metric__value" id="metric-active">0</dd>
+        </div>
+        <div class="metric">
+          <dt class="metric__label">At risk</dt>
+          <dd class="metric__value" id="metric-risk">0</dd>
+        </div>
+        <div class="metric">
+          <dt class="metric__label">Complete</dt>
+          <dd class="metric__value" id="metric-complete">0</dd>
+        </div>
+      </dl>
+
+      <p class="dashboard-message" id="dashboard-message" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+      <noscript>
+        <p class="dashboard-message dashboard-message--error">JavaScript is required to load projects. Enable JavaScript, then use the Run Project Pulse Dashboard launch configuration to open the HTTP preview rather than opening this file directly.</p>
+      </noscript>
+
+      <section class="projects-section" id="projects-section" aria-labelledby="projects-heading" aria-busy="false">
+        <h2 class="section-title" id="projects-heading">Projects</h2>
+        <p class="section-description">Explore each project's owner, priorities, and latest contributor activity.</p>
+        <ul class="project-grid" id="project-grid" hidden></ul>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const metrics = document.getElementById("dashboard-metrics");
+        const message = document.getElementById("dashboard-message");
+        const section = document.getElementById("projects-section");
+        const grid = document.getElementById("project-grid");
+        const requiredFields = ["name", "owner", "status", "recentActivity", "priority", "summary"];
+        const statusClasses = new Map([
+          ["Active", "status-badge--active"],
+          ["At risk", "status-badge--at-risk"],
+          ["Complete", "status-badge--complete"]
+        ]);
+        const priorityClasses = new Map([
+          ["High", "priority-badge--high"],
+          ["Medium", "priority-badge--medium"],
+          ["Low", "priority-badge--low"]
+        ]);
+
+        function showMessage(state, text) {
+          message.className = `dashboard-message dashboard-message--${state}`;
+          message.textContent = text;
+          message.hidden = false;
+        }
+
+        function validateProjects(data) {
+          if (data === null || typeof data !== "object" || Array.isArray(data)) {
+            throw new Error("Data schema error: project-data.json must contain an object with a projects array.");
+          }
+          if (!Array.isArray(data.projects)) {
+            throw new Error("Data schema error: projects must be an array in project-data.json.");
+          }
+
+          return data.projects.map((record, index) => {
+            if (record === null || typeof record !== "object" || Array.isArray(record)) {
+              throw new Error(`Data schema error: projects[${index}] must be a project object.`);
+            }
+            const project = {};
+            for (const field of requiredFields) {
+              if (!Object.hasOwn(record, field) || typeof record[field] !== "string" || record[field].trim() === "") {
+                throw new Error(`Data schema error: projects[${index}].${field} must be a nonempty string.`);
+              }
+              project[field] = record[field].trim();
+            }
+            return project;
+          });
+        }
+
+        function createTextElement(tag, className, text) {
+          const element = document.createElement(tag);
+          element.className = className;
+          element.textContent = text;
+          return element;
+        }
+
+        function createLabeledParagraph(className, label, value) {
+          const paragraph = document.createElement("p");
+          paragraph.className = className;
+          paragraph.append(
+            createTextElement("span", "field-label", label),
+            document.createTextNode(` ${value}`)
+          );
+          return paragraph;
+        }
+
+        function createProjectCard(project, index) {
+          const item = document.createElement("li");
+          item.className = "project-grid__item";
+          const card = document.createElement("article");
+          card.className = "project-card";
+          const headingId = `project-heading-${index}`;
+          card.setAttribute("aria-labelledby", headingId);
+
+          const badges = document.createElement("div");
+          badges.className = "project-card__badges";
+          badges.append(
+            createTextElement("span", `status-badge ${statusClasses.get(project.status) || "status-badge--neutral"}`, `Status: ${project.status}`),
+            createTextElement("span", `priority-badge ${priorityClasses.get(project.priority) || "priority-badge--neutral"}`, `Priority: ${project.priority}`)
+          );
+          const heading = createTextElement("h3", "project-card__title", project.name);
+          heading.id = headingId;
+          card.append(
+            badges,
+            heading,
+            createLabeledParagraph("project-card__owner", "Owner:", project.owner),
+            createTextElement("p", "project-card__summary", project.summary),
+            createLabeledParagraph("project-card__activity", "Recent activity:", project.recentActivity)
+          );
+          item.append(card);
+          return item;
+        }
+
+        function renderProjects(projects) {
+          const fragment = document.createDocumentFragment();
+          projects.forEach((project, index) => fragment.append(createProjectCard(project, index)));
+          grid.replaceChildren(fragment);
+
+          document.getElementById("metric-total").textContent = String(projects.length);
+          document.getElementById("metric-active").textContent = String(projects.filter(project => project.status === "Active").length);
+          document.getElementById("metric-risk").textContent = String(projects.filter(project => project.status === "At risk").length);
+          document.getElementById("metric-complete").textContent = String(projects.filter(project => project.status === "Complete").length);
+          metrics.hidden = false;
+          grid.hidden = projects.length === 0;
+
+          if (projects.length === 0) {
+            showMessage("empty", "No projects to display. Add project records to project-data.json and reload this page.");
+          } else {
+            message.hidden = true;
+            message.textContent = "";
+          }
+        }
+
+        async function loadProjects() {
+          metrics.hidden = true;
+          grid.hidden = true;
+          grid.replaceChildren();
+          section.setAttribute("aria-busy", "true");
+          showMessage("loading", "Loading projects...");
+
+          try {
+            if (window.location.protocol === "file:") {
+              throw new Error("HTTP preview required: use Run Project Pulse Dashboard in VS Code, then open http://localhost:5500/index.html instead of a file:// URL.");
+            }
+
+            let response;
+            try {
+              response = await fetch("project-data.json");
+            } catch {
+              throw new Error("Network error: could not reach project-data.json. Check your connection and that the HTTP preview is running, then reload.");
+            }
+            if (!response.ok) {
+              throw new Error(`HTTP error ${response.status}: could not load project-data.json. Check that the file exists in the app folder and the HTTP preview is serving it, then reload.`);
+            }
+
+            let source;
+            try {
+              source = await response.text();
+            } catch {
+              throw new Error("Network error: the project-data.json download was interrupted. Check your connection and reload.");
+            }
+            let data;
+            try {
+              data = JSON.parse(source);
+            } catch {
+              throw new Error("JSON parse error: project-data.json is not valid JSON. Correct its syntax and reload.");
+            }
+            renderProjects(validateProjects(data));
+          } catch (error) {
+            metrics.hidden = true;
+            grid.hidden = true;
+            grid.replaceChildren();
+            const detail = error instanceof Error ? error.message : "Unexpected error while loading projects.";
+            showMessage("error", `${detail} No project data is being displayed. For schema errors, correct project-data.json and reload.`);
+          } finally {
+            section.setAttribute("aria-busy", "false");
+          }
+        }
+
+        loadProjects();
+      })();
+    </script>
+  </body>
+</html>
